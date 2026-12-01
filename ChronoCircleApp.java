@@ -659,7 +659,14 @@ public class ChronoCircleApp {
      * 모델은 설정 창이나 <code>GEMINI_MODEL</code>(기본값 {@value #DEFAULT_MODEL})로 바꿀 수 있다.</p>
      */
     public static class AIPromptParser {
-        public static final String DEFAULT_MODEL = "gemini-3.8-flash";
+        public static final String DEFAULT_MODEL = "gemini-3.5-flash-lite";
+        /** 서버 연결 제한 시간(ms). 정상 연결은 1초 이내다. */
+        static final int CONNECT_TIMEOUT_MS = 3000;
+        /**
+         * 응답 대기 제한 시간(ms). gemini-3.5-flash-lite 실측 응답은 1.1~1.8초(중앙값 약 1.4초)였으므로
+         * 약 3배 여유를 둔다. 넘기면 내장 파서로 즉시 대신 분석한다.
+         */
+        static final int READ_TIMEOUT_MS = 5000;
         private static final String API_BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
 
         /**
@@ -827,8 +834,8 @@ public class ChronoCircleApp {
             String m = blankToNull(model) == null ? DEFAULT_MODEL : model.trim();
             HttpURLConnection conn = (HttpURLConnection) new URL(API_BASE + m).openConnection();
             conn.setRequestMethod("GET");
-            conn.setConnectTimeout(5000);
-            conn.setReadTimeout(10000);
+            conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.setRequestProperty("x-goog-api-key", apiKey.trim());
             int code;
             try {
@@ -862,8 +869,8 @@ public class ChronoCircleApp {
         private static String postGenerateContent(String model, String apiKey, String requestJson) throws IOException {
             HttpURLConnection conn = (HttpURLConnection) new URL(API_BASE + model + ":generateContent").openConnection();
             conn.setRequestMethod("POST");
-            conn.setConnectTimeout(4000);
-            conn.setReadTimeout(10000);
+            conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
             conn.setRequestProperty("x-goog-api-key", apiKey);
@@ -5203,7 +5210,7 @@ public class ChronoCircleApp {
         check("'2시간 동안'을 2시로 오인하지 않음", p7.startDateTime.toLocalTime().equals(LocalTime.of(16, 0))
                 && p7.endDateTime.toLocalTime().equals(LocalTime.of(18, 0)), p7.startDateTime + " ~ " + p7.endDateTime);
         check("'회의 후'는 상대 시간 아님", AIPromptParser.findRelativeTime("회의 후 식사") == null, "");
-        String req = AIPromptParser.buildGeminiRequest("1분 뒤 아침", today, fixedNow, AIPromptParser.thinkingConfigFor("gemini-3.8-flash"));
+        String req = AIPromptParser.buildGeminiRequest("1분 뒤 아침", today, fixedNow, AIPromptParser.thinkingConfigFor(AIPromptParser.DEFAULT_MODEL));
         check("Gemini 요청에 현재 시각과 thinking 최소화 포함", req.contains("07:30") && req.contains("\"thinkingLevel\":\"minimal\""), "");
 
         System.out.println("[2] saveOrUpdateSchedule / 임시 저장");
